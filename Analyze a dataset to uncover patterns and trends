@@ -1,0 +1,125 @@
+# 1. Import Libraries & Load Dataset
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.datasets import load_wine
+
+# Set visual theme
+sns.set_theme(style="whitegrid")
+
+# Load built-in Wine dataset
+wine = load_wine()
+df = pd.DataFrame(wine.data, columns=wine.feature_names)
+df["target"] = wine.target
+df["cultivar"] = df["target"].map({0: "Cultivar 0", 1: "Cultivar 1", 2: "Cultivar 2"})
+
+print(f"Dataset Shape: {df.shape[0]} rows, {df.shape[1]} columns")
+print("\nFirst 5 rows:")
+print(df.head())
+
+# 2. Data Health Check & Missing Values
+print("\n--- Dataset Info ---")
+print(df.info())
+
+print("\n--- Missing Values ---")
+missing = df.isnull().sum()
+print(missing[missing > 0])
+if missing.sum() == 0:
+    print("No missing values found!")
+
+print(f"\nDuplicate Rows: {df.duplicated().sum()}")
+
+# 3. Statistical Summary
+summary = df.drop(columns=["target"]).describe().T
+summary["median"] = df.drop(columns=["target", "cultivar"]).median()
+print("\n--- Statistical Summary ---")
+print(summary[["mean", "median", "std", "min", "50%", "max"]].round(2))
+
+# 4. Class Distribution Visualization
+plt.figure(figsize=(7, 4))
+ax = sns.countplot(
+    data=df, 
+    x="cultivar", 
+    palette="viridis", 
+    order=["Cultivar 0", "Cultivar 1", "Cultivar 2"]
+)
+plt.title("Distribution of Wine Cultivars", fontweight="bold")
+plt.xlabel("Cultivar Class")
+plt.ylabel("Count")
+
+for container in ax.containers:
+    ax.bar_label(container, padding=3)
+
+plt.tight_layout()
+plt.show()
+
+# 5. Feature Distributions (Histograms & KDE)
+key_features = [
+    "alcohol", 
+    "malic_acid", 
+    "flavanoids", 
+    "color_intensity", 
+    "proline", 
+    "od280/od315_of_diluted_wines"
+]
+
+fig, axes = plt.subplots(2, 3, figsize=(15, 8))
+for ax, col in zip(axes.flatten(), key_features):
+    sns.histplot(
+        data=df, 
+        x=col, 
+        kde=True, 
+        hue="cultivar", 
+        palette="Set2", 
+        ax=ax, 
+        element="step"
+    )
+    ax.set_title(f"Distribution of {col}", fontweight="bold")
+
+plt.tight_layout()
+plt.show()
+
+# 6. Outlier Detection (Box Plots)
+fig, axes = plt.subplots(2, 3, figsize=(15, 8))
+for ax, col in zip(axes.flatten(), key_features):
+    sns.boxplot(data=df, x="cultivar", y=col, palette="pastel", ax=ax)
+    ax.set_title(f"{col} by Cultivar", fontweight="bold")
+    ax.set_xlabel("")
+
+plt.tight_layout()
+plt.show()
+
+# 7. Correlation Heatmap
+plt.figure(figsize=(12, 8))
+corr_matrix = df.drop(columns=["cultivar"]).corr()
+
+# Mask the upper triangle for cleaner readability
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+sns.heatmap(
+    corr_matrix,
+    mask=mask,
+    annot=True,
+    fmt=".2f",
+    cmap="coolwarm",
+    center=0,
+    linewidths=0.5,
+    cbar_kws={"shrink": 0.8}
+)
+plt.title("Feature Correlation Matrix", fontweight="bold")
+plt.tight_layout()
+plt.show()
+
+# 8. Key Influencing Factors (Top Correlations with Target)
+target_corr = corr_matrix["target"].drop("target").sort_values(key=abs, ascending=False)
+
+plt.figure(figsize=(8, 5))
+sns.barplot(x=target_corr.values, y=target_corr.index, palette="RdBu_r")
+plt.title("Top Features Correlated with Wine Cultivar", fontweight="bold")
+plt.xlabel("Pearson Correlation Coefficient")
+plt.axvline(0, color="black", linewidth=0.8)
+plt.tight_layout()
+plt.show()
+
+print("\nTop 5 Influencing Factors:")
+print(target_corr.head(5).round(3))
